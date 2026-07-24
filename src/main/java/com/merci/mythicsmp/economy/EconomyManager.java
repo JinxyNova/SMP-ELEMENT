@@ -1,28 +1,26 @@
 package com.merci.mythicsmp.economy;
 
-import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * Monnaie interne simple et indépendante de tout plugin d'économie externe
- * (pas de dépendance Vault). Les soldes sont chargés une fois au démarrage
- * et réécrits sur disque après chaque transaction — un peu plus d'IO que
- * l'idéal, mais ça garantit qu'on ne perd jamais d'argent sur un crash,
- * ce qui compte plus qu'un gain de performance ici.
+ * Petite économie interne au plugin : "l'Or Brillant" (pas d'argent réel ni de
+ * dépendance à Vault). Sert de monnaie commune à la Forge, au Marché et aux
+ * récompenses de quêtes.
+ *
+ * Les soldes sont gardés en mémoire et sauvegardés dans data/economie.yml :
+ *  - à chaque changement de solde (écriture peu fréquente, un joueur ne
+ *    dépense/gagne pas d'Or Brillant en boucle serrée comme un bloc miné)
+ *  - à la désactivation du plugin, par sécurité
  */
 public class EconomyManager {
-
-    private static final double DEFAULT_BALANCE = 100.0;
 
     private final Plugin plugin;
     private final File file;
@@ -30,51 +28,8 @@ public class EconomyManager {
 
     public EconomyManager(Plugin plugin) {
         this.plugin = plugin;
-        this.file = new File(plugin.getDataFolder(), "balances.yml");
+        this.file = new File(plugin.getDataFolder(), "economie.yml");
         load();
-    }
-
-    public double getBalance(UUID player) {
-        return balances.getOrDefault(player, DEFAULT_BALANCE);
-    }
-
-    public boolean withdraw(UUID player, double amount) {
-        double current = getBalance(player);
-        if (current < amount) return false;
-        balances.put(player, current - amount);
-        save();
-        return true;
-    }
-
-    public void deposit(UUID player, double amount) {
-        balances.put(player, getBalance(player) + amount);
-        save();
-    }
-
-    /**
-     * Classement (1 = le plus riche) parmi tout le monde ayant déjà eu une
-     * transaction, plus les joueurs actuellement en ligne (même sans
-     * transaction, pour qu'ils apparaissent avec leur solde par défaut).
-     */
-    public int getRank(UUID player) {
-        List<UUID> sorted = snapshotKnownBalances().entrySet().stream()
-                .sorted((a, b) -> Double.compare(b.getValue(), a.getValue()))
-                .map(Map.Entry::getKey)
-                .toList();
-        int index = sorted.indexOf(player);
-        return index >= 0 ? index + 1 : sorted.size() + 1;
-    }
-
-    public int getKnownPlayerCount() {
-        return snapshotKnownBalances().size();
-    }
-
-    private Map<UUID, Double> snapshotKnownBalances() {
-        Map<UUID, Double> snapshot = new HashMap<>(balances);
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            snapshot.putIfAbsent(online.getUniqueId(), DEFAULT_BALANCE);
-        }
-        return snapshot;
     }
 
     private void load() {
@@ -84,7 +39,7 @@ public class EconomyManager {
             try {
                 balances.put(UUID.fromString(key), config.getDouble(key));
             } catch (IllegalArgumentException ignored) {
-                // clé invalide dans le fichier, on l'ignore plutôt que de planter le chargement
+                // clé invalide dans le fichier, on l'ignore plutôt que de crasher
             }
         }
     }
@@ -95,10 +50,45 @@ public class EconomyManager {
             config.set(entry.getKey().toString(), entry.getValue());
         }
         try {
-            plugin.getDataFolder().mkdirs();
+            if (!plugin.getDataFolder().exists()) plugin.getDataFolder().mkdirs();
             config.save(file);
         } catch (IOException e) {
-            plugin.getLogger().log(Level.WARNING, "Impossible de sauvegarder balances.yml", e);
+            plugin.getLogger().log(Level.WARNING, "Impossible de sauvegarder economie.yml", e);
         }
+    }
+
+    public double getBalance(UUID player) {
+        return balances.getOrDefault(player, 0.0);
+    }
+
+    public boolean has(UUID player, double amount) {
+        return getBalance(player) >= amount;
+    }
+
+    public void deposit(UUID player, double amount) {
+        if (amount <= 0) return;
+        balances.merge(player, amount, Double::sum);
+        save();
+    }
+
+    /** Retire le montant si possible. Renvoie false sans rien faire si le solde est insuffisant. */
+    public boolean withdraw(UUID player, double amount) {
+        if (amount <= 0) return true;
+        if (!has(player, amount)) return false;
+        balances.merge(player, -amount, Double::sum);
+        save();
+        return true;
+    }
+
+    public void setBalance(UUID player, double amount) {
+        balances.put(player, Math.max(0, amount));
+        save();
+    }
+
+    public static String format(double amount) {
+        if (amount == Math.floor(amount)) {
+            return (long) amount + " Or Brillant";
+        }
+        return String.format("%.2f Or Brillant", amount);
     }
 }

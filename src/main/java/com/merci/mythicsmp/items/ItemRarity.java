@@ -1,23 +1,19 @@
 package com.merci.mythicsmp.items;
 
-import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.NamedTextColor;
 
-/**
- * Les paliers de rareté utilisés par tous les objets du plugin.
- * Chaque rareté a sa couleur, utilisée dans le nom et le lore de l'item.
- */
+/** Rareté d'un objet mythique, du plus commun au plus puissant. */
 public enum ItemRarity {
-
-    COMMUN("Commun", TextColor.color(0xAAAAAA)),
-    RARE("Rare", TextColor.color(0x55AAFF)),
-    EPIQUE("Épique", TextColor.color(0xAA55FF)),
-    LEGENDAIRE("Légendaire", TextColor.color(0xFFAA00)),
-    MYTHIQUE("Mythique", TextColor.color(0xFF5555));
+    COMMUN("Commun", NamedTextColor.WHITE),
+    RARE("Rare", NamedTextColor.AQUA),
+    EPIQUE("Épique", NamedTextColor.LIGHT_PURPLE),
+    LEGENDAIRE("Légendaire", NamedTextColor.GOLD),
+    MYTHIQUE("Mythique", NamedTextColor.RED);
 
     private final String label;
-    private final TextColor color;
+    private final NamedTextColor color;
 
-    ItemRarity(String label, TextColor color) {
+    ItemRarity(String label, NamedTextColor color) {
         this.label = label;
         this.color = color;
     }
@@ -26,7 +22,7 @@ public enum ItemRarity {
         return label;
     }
 
-    public TextColor getColor() {
+    public NamedTextColor getColor() {
         return color;
     }
 }

@@ -1,54 +1,41 @@
 name: MythicSMP
 version: '1.0.0'
 main: com.merci.mythicsmp.MythicSMP
-api-version: '26.2'
+api-version: '1.21'
 author: Merci
-description: Armes et objets uniques et mythiques pour serveur SMP
 
 commands:
-  mythicgive:
-    description: Donne un objet mythique à un joueur
-    usage: /mythicgive <joueur> <id> [quantité]
-    permission: mythicsmp.give
-  mythiclist:
-    description: Liste tous les objets mythiques disponibles
-    usage: /mythiclist
-    permission: mythicsmp.list
-  mythicboss:
-    description: Invoque le Gardien Écarlate à ta position
-    usage: /mythicboss
-    permission: mythicsmp.boss
-  mythicauction:
-    description: Ouvre le marché entre joueurs
-    usage: /mythicauction
-    permission: mythicsmp.auction
-  mythicsell:
-    description: Met en vente l'objet tenu en main
-    usage: /mythicsell <prix>
-    permission: mythicsmp.auction
-  mythicbalance:
-    description: Affiche ton solde de pièces
-    usage: /mythicbalance
-    permission: mythicsmp.auction
-  mythicquests:
-    description: Ouvre le menu des quêtes journalières, hebdomadaires et de l'histoire
-    usage: /mythicquests
-    permission: mythicsmp.quests
-  mythichelp:
-    description: Liste toutes les commandes du plugin
-    usage: /mythichelp
-    permission: mythicsmp.help
+  mythicsolde:
+    description: Consulte ton solde d'Or Brillant.
+    usage: /mythicsolde [joueur]
+  mythicargent:
+    description: Crédite un joueur en Or Brillant (admin).
+    usage: /mythicargent <joueur> <montant>
+    permission: mythicsmp.economy.admin
+  mythicforge:
+    description: Ouvre la Forge d'Amélioration.
+    usage: /mythicforge
+  marche:
+    description: Ouvre le Marché des Joueurs.
+    usage: /marche
+  marchevendre:
+    description: Met en vente l'objet en main.
+    usage: /marchevendre <prix>
+  marcheretirer:
+    description: Retire ta première annonce active du marché.
+    usage: /marcheretirer
+  mythicquetes:
+    description: Ouvre tes quêtes journalières.
+    usage: /mythicquetes
+  mythicitem:
+    description: Donne un objet mythique (admin).
+    usage: /mythicitem <id> [joueur]
+    permission: mythicsmp.item.admin
 
 permissions:
-  mythicsmp.give:
+  mythicsmp.economy.admin:
+    description: Autorise à créditer les joueurs en Or Brillant.
     default: op
-  mythicsmp.list:
-    default: true
-  mythicsmp.boss:
+  mythicsmp.item.admin:
+    description: Autorise à donner des objets mythiques.
     default: op
-  mythicsmp.auction:
-    default: true
-  mythicsmp.quests:
-    default: true
-  mythicsmp.help:
-    default: true

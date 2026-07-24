@@ -1,41 +1,44 @@
 package com.merci.mythicsmp.items;
 
-import com.merci.mythicsmp.utils.ItemBuilder;
 import com.merci.mythicsmp.utils.ItemIdentifier;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Sert à tous les objets dont le comportement se résume à "un id + un
- * branchement dans un listener" (pas de champ spécifique comme les tiers
- * de lance). Le comportement réel vit dans les listeners (CombatEffects,
- * ThrowableItems, UtilityItems, PassiveEquipment) qui branchent sur l'id
- * via les constantes de la classe Ids.
- *
- * Pour un objet qui a besoin de données propres (ex: 3 tiers de dégâts
- * différents), on garde une vraie classe dédiée comme SpearItem.
+ * Implémentation générique d'un objet mythique "passif" (pas de comportement
+ * spécial codé en dur) : nom, lore, rareté et un léger effet de brillance.
+ * Sert de socle pour la majorité des objets du registre ; un comportement
+ * spécifique se code séparément dans un Listener dédié qui vérifie l'id via
+ * ItemIdentifier.
  */
 public class GenericMythicItem implements MythicItem {
 
     private final Plugin plugin;
     private final String id;
-    private final String displayName;
+    private final String name;
     private final ItemRarity rarity;
     private final Material material;
-    private final List<String> lore;
+    private final List<String> loreLines;
     private final boolean glow;
 
-    public GenericMythicItem(Plugin plugin, String id, String displayName, ItemRarity rarity,
-                              Material material, List<String> lore, boolean glow) {
+    public GenericMythicItem(Plugin plugin, String id, String name, ItemRarity rarity,
+                              Material material, List<String> loreLines, boolean glow) {
         this.plugin = plugin;
         this.id = id;
-        this.displayName = displayName;
+        this.name = name;
         this.rarity = rarity;
         this.material = material;
-        this.lore = lore;
+        this.loreLines = loreLines;
         this.glow = glow;
     }
 
@@ -45,24 +48,37 @@ public class GenericMythicItem implements MythicItem {
     }
 
     @Override
+    public String getName() {
+        return name;
+    }
+
+    @Override
     public ItemRarity getRarity() {
         return rarity;
     }
 
     @Override
-    public ItemStack build() {
-        ItemBuilder builder = new ItemBuilder(plugin, material)
-                .name(displayName, rarity);
-        for (String line : lore) {
-            builder.lore(line);
-        }
-        builder.rarityFooter(rarity);
-        if (glow) builder.glow();
-        return builder.tag(id).build();
-    }
+    public ItemStack createItemStack() {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
 
-    @Override
-    public boolean matches(ItemStack stack) {
-        return ItemIdentifier.hasId(plugin, stack, id);
+        meta.displayName(Component.text(name, rarity.getColor()).decoration(TextDecoration.ITALIC, false));
+
+        List<Component> lore = new ArrayList<>();
+        for (String line : loreLines) {
+            lore.add(Component.text(line, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
+        }
+        lore.add(Component.empty());
+        lore.add(Component.text("★ " + rarity.getLabel(), rarity.getColor()).decoration(TextDecoration.ITALIC, false));
+        meta.lore(lore);
+
+        if (glow) {
+            meta.addEnchant(Enchantment.UNBREAKING, 1, true);
+            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+        }
+
+        ItemIdentifier.setId(plugin, meta, id);
+        stack.setItemMeta(meta);
+        return stack;
     }
 }

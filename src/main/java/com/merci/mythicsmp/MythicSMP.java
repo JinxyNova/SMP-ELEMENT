@@ -1,116 +1,113 @@
 package com.merci.mythicsmp;
 
-import com.merci.mythicsmp.auction.AuctionGuiManager;
-import com.merci.mythicsmp.auction.AuctionManager;
-import com.merci.mythicsmp.boss.BossManager;
-import com.merci.mythicsmp.commands.AuctionOpenCommand;
-import com.merci.mythicsmp.commands.AuctionSellCommand;
-import com.merci.mythicsmp.commands.BalanceCommand;
-import com.merci.mythicsmp.commands.BossSpawnCommand;
-import com.merci.mythicsmp.commands.HelpCommand;
-import com.merci.mythicsmp.commands.MythicGiveCommand;
-import com.merci.mythicsmp.commands.MythicListCommand;
-import com.merci.mythicsmp.commands.QuestListCommand;
+import com.merci.mythicsmp.economy.EconomyCommand;
 import com.merci.mythicsmp.economy.EconomyManager;
-import com.merci.mythicsmp.forge.ForgeManager;
-import com.merci.mythicsmp.forge.ForgeRecipeRegistry;
+import com.merci.mythicsmp.items.ItemGiveCommand;
 import com.merci.mythicsmp.items.ItemRegistry;
-import com.merci.mythicsmp.listeners.AuctionGuiListener;
-import com.merci.mythicsmp.listeners.BossDeathListener;
-import com.merci.mythicsmp.listeners.CombatEffectsListener;
-import com.merci.mythicsmp.listeners.ForgeListener;
-import com.merci.mythicsmp.listeners.GemFusionListener;
-import com.merci.mythicsmp.listeners.PassiveEquipmentTask;
-import com.merci.mythicsmp.listeners.PhoenixHeartListener;
-import com.merci.mythicsmp.listeners.QuestProgressListener;
-import com.merci.mythicsmp.listeners.QuestsGuiListener;
-import com.merci.mythicsmp.listeners.RangedEffectsListener;
-import com.merci.mythicsmp.listeners.SpearListener;
-import com.merci.mythicsmp.listeners.ThrowableItemsListener;
-import com.merci.mythicsmp.listeners.UtilityItemsListener;
-import com.merci.mythicsmp.listeners.WeaponEffectListener;
-import com.merci.mythicsmp.listeners.WitherEyeListener;
-import com.merci.mythicsmp.quests.QuestGuiManager;
-import com.merci.mythicsmp.quests.QuestManager;
-import com.merci.mythicsmp.scoreboard.ScoreboardManager;
-import com.merci.mythicsmp.scoreboard.ScoreboardTask;
-import com.merci.mythicsmp.story.StoryManager;
+import com.merci.mythicsmp.systems.boss.BossManager;
+import com.merci.mythicsmp.systems.boss.BossSummonListener;
+import com.merci.mythicsmp.systems.forge.ForgeCommand;
+import com.merci.mythicsmp.systems.forge.ForgeGUI;
+import com.merci.mythicsmp.systems.forge.ForgeListener;
+import com.merci.mythicsmp.systems.forge.ForgeManager;
+import com.merci.mythicsmp.systems.market.MarketCommand;
+import com.merci.mythicsmp.systems.market.MarketGUI;
+import com.merci.mythicsmp.systems.market.MarketListener;
+import com.merci.mythicsmp.systems.market.MarketManager;
+import com.merci.mythicsmp.systems.quests.QuestCommand;
+import com.merci.mythicsmp.systems.quests.QuestGUI;
+import com.merci.mythicsmp.systems.quests.QuestListener;
+import com.merci.mythicsmp.systems.quests.QuestManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Point d'entrée du plugin. Tout le câblage (registre -> listeners ->
- * commandes) se fait ici, une seule fois au démarrage.
+ * Point d'entrée du plugin. Instancie et câble les 4 systèmes :
+ * Économie (socle commun), Forge, Boss custom, Marché, Quêtes.
  */
-public final class MythicSMP extends JavaPlugin {
+public class MythicSMP extends JavaPlugin {
 
-    private ItemRegistry itemRegistry;
     private EconomyManager economyManager;
-    private AuctionManager auctionManager;
+    private ItemRegistry itemRegistry;
+
+    private ForgeManager forgeManager;
+    private ForgeGUI forgeGUI;
+
+    private BossManager bossManager;
+
+    private MarketManager marketManager;
+    private MarketGUI marketGUI;
+
     private QuestManager questManager;
-    private StoryManager storyManager;
+    private QuestGUI questGUI;
 
     @Override
     public void onEnable() {
-        this.itemRegistry = new ItemRegistry(this);
+        if (!getDataFolder().exists()) {
+            getDataFolder().mkdirs();
+        }
+
+        // --- Socle : économie et registre d'objets ---
         this.economyManager = new EconomyManager(this);
+        this.itemRegistry = new ItemRegistry(this);
+
+        // --- Forge d'amélioration ---
+        this.forgeManager = new ForgeManager(this, economyManager);
+        this.forgeGUI = new ForgeGUI(forgeManager, itemRegistry);
+        getServer().getPluginManager().registerEvents(
+                new ForgeListener(this, forgeManager, forgeGUI, itemRegistry), this);
+
+        // --- Boss custom "Roi Déchu" ---
+        this.bossManager = new BossManager(this, economyManager, itemRegistry);
+        getServer().getPluginManager().registerEvents(
+                new BossSummonListener(this, bossManager), this);
+
+        // --- Marché entre joueurs ---
+        this.marketManager = new MarketManager(this);
+        this.marketGUI = new MarketGUI(marketManager);
+        getServer().getPluginManager().registerEvents(
+                new MarketListener(marketManager, marketGUI, economyManager), this);
+
+        // --- Quêtes journalières ---
         this.questManager = new QuestManager(this, economyManager);
-        this.storyManager = new StoryManager(this, itemRegistry);
+        this.questGUI = new QuestGUI(questManager);
+        getServer().getPluginManager().registerEvents(
+                new QuestListener(questManager, questGUI), this);
 
-        var pluginManager = getServer().getPluginManager();
-        pluginManager.registerEvents(new SpearListener(this, itemRegistry), this);
-        pluginManager.registerEvents(new WeaponEffectListener(this), this);
-        pluginManager.registerEvents(new GemFusionListener(this, questManager, storyManager), this);
-        pluginManager.registerEvents(new PhoenixHeartListener(this), this);
-        pluginManager.registerEvents(new CombatEffectsListener(this, itemRegistry), this);
-        pluginManager.registerEvents(new RangedEffectsListener(this), this);
-        pluginManager.registerEvents(new ThrowableItemsListener(this), this);
-        pluginManager.registerEvents(new UtilityItemsListener(this, itemRegistry), this);
-        pluginManager.registerEvents(new WitherEyeListener(this), this);
-        pluginManager.registerEvents(new QuestProgressListener(this, questManager, storyManager), this);
+        // --- Commandes ---
+        getCommand("mythicsolde").setExecutor(new EconomyCommand(economyManager));
+        getCommand("mythicargent").setExecutor(new EconomyCommand(economyManager));
+        getCommand("mythicforge").setExecutor(new ForgeCommand(this, forgeGUI));
 
-        ForgeRecipeRegistry forgeRecipes = new ForgeRecipeRegistry(itemRegistry);
-        ForgeManager forgeManager = new ForgeManager(this, forgeRecipes, questManager, storyManager);
-        pluginManager.registerEvents(new ForgeListener(forgeManager), this);
+        MarketCommand marketCommand = new MarketCommand(marketManager, marketGUI);
+        getCommand("marche").setExecutor(marketCommand);
+        getCommand("marchevendre").setExecutor(marketCommand);
+        getCommand("marcheretirer").setExecutor(marketCommand);
 
-        BossManager bossManager = new BossManager(this, itemRegistry, storyManager);
-        pluginManager.registerEvents(new BossDeathListener(bossManager), this);
-        getCommand("mythicboss").setExecutor(new BossSpawnCommand(bossManager));
+        getCommand("mythicquetes").setExecutor(new QuestCommand(questGUI));
+        getCommand("mythicitem").setExecutor(new ItemGiveCommand(itemRegistry));
 
-        this.auctionManager = new AuctionManager(this);
-        AuctionGuiManager auctionGuiManager = new AuctionGuiManager(this, auctionManager);
-        pluginManager.registerEvents(new AuctionGuiListener(
-                auctionManager, auctionGuiManager, economyManager, questManager, storyManager), this);
-        getCommand("mythicauction").setExecutor(new AuctionOpenCommand(auctionGuiManager));
-        getCommand("mythicsell").setExecutor(new AuctionSellCommand(auctionManager));
-        getCommand("mythicbalance").setExecutor(new BalanceCommand(economyManager));
-
-        QuestGuiManager questGuiManager = new QuestGuiManager(this, questManager, storyManager);
-        ScoreboardManager scoreboardManager = new ScoreboardManager(this, questManager, economyManager);
-        pluginManager.registerEvents(scoreboardManager, this);
-        scoreboardManager.updateAll();
-        pluginManager.registerEvents(new QuestsGuiListener(questManager, storyManager, questGuiManager, scoreboardManager), this);
-        getCommand("mythicquests").setExecutor(new QuestListCommand(questGuiManager));
-        new ScoreboardTask(this, scoreboardManager).start();
-
-        new PassiveEquipmentTask(this).start();
-
-        getCommand("mythicgive").setExecutor(new MythicGiveCommand(itemRegistry));
-        getCommand("mythiclist").setExecutor(new MythicListCommand(itemRegistry));
-        getCommand("mythichelp").setExecutor(new HelpCommand());
-
-        getLogger().info("MythicSMP activé — " + itemRegistry.all().size() + " objets chargés.");
+        getLogger().info("MythicSMP activé — économie, forge, boss, marché et quêtes prêts.");
     }
 
     @Override
     public void onDisable() {
         if (economyManager != null) economyManager.save();
-        if (auctionManager != null) auctionManager.save();
+        if (marketManager != null) marketManager.save();
         if (questManager != null) questManager.save();
-        if (storyManager != null) storyManager.save();
-        getLogger().info("MythicSMP désactivé.");
+        if (bossManager != null) bossManager.shutdown();
+
+        getLogger().info("MythicSMP désactivé — données sauvegardées.");
+    }
+
+    public EconomyManager getEconomyManager() {
+        return economyManager;
     }
 
     public ItemRegistry getItemRegistry() {
         return itemRegistry;
+    }
+
+    public BossManager getBossManager() {
+        return bossManager;
     }
 }
